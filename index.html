@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stella health · 身体数据预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { --preview-background: #fef2f5; }
+    body { margin: 0; background: var(--preview-background); color: #51464b; font: 14px system-ui, sans-serif; }
+    .preview-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 18px; background: #fffafa; }
+    .preview-controls, .preview-bar label { display: flex; align-items: center; gap: 8px; }
+    .preview-controls { flex-wrap: wrap; gap: 8px 14px; }
+    .preview-bar select { font: inherit; color: inherit; border: 1px solid #d7cace; border-radius: 6px; background: white; padding: 2px 7px; }
+    #preview-area { overflow: auto; padding: 12px; text-align: center; }
+    #preview-shell { display: inline-block; vertical-align: top; overflow: hidden; border-radius: 12px; box-shadow: 0 6px 22px #53404722; text-align: left; }
+    #preview-frame { display: block; width: 1180px; height: 820px; border: 0; transform-origin: top left; background: var(--preview-background); }
+  </style>
+</head>
+<body>
+  <header class="preview-bar">
+    <span id="preview-size">1180 × 820</span>
+    <div class="preview-controls">
+      <label>设备 <select id="preview-device"><option value="ipad">iPad Air 11″ 横屏</option><option value="iphone">iPhone 16 竖屏</option></select></label>
+      <label>预览比例 <select id="preview-mode"><option value="fit">适应窗口</option><option value="actual">100%</option></select></label>
+    </div>
+  </header>
+  <div id="preview-area">
+    <div id="preview-shell"><iframe id="preview-frame" title="Stella health 身体数据 · iPad 横屏"></iframe></div>
+  </div>
+
+  <template id="ipad-page">
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Nunito:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap');
+      :root {
+        --background: #fef2f5;
+        --paper: #fffdfb;
+        --ink: #3e353a;
+        --label: #55474e;
+        --muted: #6d6067;
+        --rose: #985764;
+        --line: #e9dde1;
+        --standard: #316856;
+        --low: #805615;
+        --high: #963d55;
+        --arm-link: #466b9e;
+        --leg-link: #905c88;
+        --core-link: #527b69;
+        --heading-font: "ZCOOL KuaiLe", "YouYuan", "Yuanti SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--background);
+        font: 15px/1.45 Nunito, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      main { max-width: 1112px; margin: auto; padding: 20px 0 24px; }
+      h1, h2, p, dl, dd { margin: 0; }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      :focus-visible { outline: 2px solid #816390; outline-offset: 2px; }
+      .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 3px 2px 18px; }
+      .identity { display: flex; align-items: baseline; gap: 17px; }
+      .brand { color: var(--rose); font: 700 43px/.93 Caveat, "Segoe Print", cursive; white-space: nowrap; }
+      h1 { font: 400 24px/1.25 var(--heading-font); color: #68435c; letter-spacing: .025em; }
+      .profile { padding-left: 15px; border-left: 1px solid #d9cbd1; color: var(--muted); font-size: 14px; }
+      .history-button, .close-button {
+        min-height: 42px; padding: 7px 15px; border: 1px solid #dacbd6;
+        border-radius: 999px; background: #fffafc; color: #614664; font-weight: 700;
+      }
+      .history-button:hover, .close-button:hover { background: #f3eaf3; }
+      .top-actions { display: flex; gap: 9px; align-items: center; }
+      .period-options { position: relative; }
+      .custom-range { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: -8px 0 12px; white-space: nowrap; }
+      .custom-range select { min-height: 35px; padding: 3px 8px; border: 1px solid #e2d6dd; border-radius: 8px; background: #fffdfd; color: var(--label); font: inherit; }
+      .period-switch { display: flex; gap: 2px; background: #eee5f2; padding: 3px; border-radius: 999px; }
+      .period-switch button {
+        min-width: 39px; min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: #604d65;
+      }
+      .period-switch button[aria-pressed="true"] { background: #fffafb; box-shadow: 0 1px 3px #644e7030; color: #573c72; font-weight: 700; }
+      .period-switch button[data-period="custom"] { padding-inline: 8px; }
+      .overview { display: grid; grid-template-columns: 1fr .93fr; align-items: stretch; gap: 17px; }
+      .details { display: grid; grid-template-columns: 1fr 290px; gap: 17px; margin-top: 17px; }
+      .panel { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: #ffffffb8; padding: 17px 19px; }
+      .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+      h2 { font: 400 22px/1.25 var(--heading-font); letter-spacing: .015em; }
+      .overview, .details { --heading-accent: #8c405a; }
+      .panel h2 { color: var(--heading-accent); }
+      .legend { display: flex; gap: 12px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+      .legend span { display: inline-flex; align-items: center; gap: 5px; }
+      .legend i { width: 17px; border-top: 2px solid #74606c; }
+      .legend .target { border-top-style: dashed; }
+      .legend .reference { border-top-style: dotted; }
+      #chart { display: block; width: 100%; height: auto; overflow: visible; }
+      #chart .guide { stroke: #e9dce0; }
+      #chart .axis { fill: var(--muted); font-size: 12px; }
+      #chart .series-label { fill: var(--label); font-weight: 700; font-size: 14px; }
+      #chart .series-unit { fill: var(--muted); font-size: 12px; }
+      #chart .track { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      #chart .track { stroke-width: 2.3; }
+      #chart .goal { stroke-dasharray: 6 5; }
+      #chart .reference { stroke-dasharray: 1 5; }
+      #chart .goal, #chart .reference { stroke-width: 1.4; opacity: .72; }
+      #chart .carry { stroke-linecap: butt; opacity: .38; }
+      #chart .line-focus { outline: none; }
+      #chart .line-focus:focus { opacity: 1; }
+      #chart .point { cursor: pointer; outline: none; }
+      #chart .point .dot { fill: #fffdfb; stroke-width: 1.8; }
+      #chart .point:is(.active, :focus-visible) .dot { fill: currentColor; stroke-width: 2.7; }
+      #chart .point :is(.dot, .hit) { pointer-events: all; }
+      #chart .chart-tip { pointer-events: none; }
+      #chart .chart-tip rect { fill: #fffdfb; stroke: #cfbbc5; }
+      #chart .chart-tip text { fill: var(--ink); font-size: 14px; font-weight: 700; }
+      #chart .chart-tip .tip-note { fill: var(--muted); font-size: 11px; font-weight: 600; }
+      #chart[data-reading] { cursor: crosshair; }
+      .composition { --heading-accent: #3b587c; }
+      #metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+      .metric { grid-column: span 2; min-width: 0; padding: 7px 9px; border-bottom: 1px solid #e8e7ed; }
+      .metric:nth-child(n+7) { grid-column: span 3; }
+      .metric-name { display: flex; align-items: center; justify-content: space-between; gap: 4px; color: var(--label); font-size: 15px; font-weight: 700; white-space: nowrap; }
+      .metric-data { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; min-height: 26px; }
+      .metric-value { color: var(--ink); font-size: 17px; font-weight: 600; white-space: nowrap; }
+      .unit { margin-left: 3px; color: var(--muted); font-size: 13px; font-weight: 500; }
+      .status, .delta { font-size: 13px; font-weight: 700; white-space: nowrap; }
+      .status.standard { color: var(--standard); }
+      .status.low { color: var(--low); }
+      .status.high { color: var(--high); }
+      .delta { display: inline-block; padding: 1px 5px; border-radius: 6px; font: 650 12px/1.35 ui-monospace, Consolas, monospace; }
+      .delta { color: #5d536d; background: #f0ecf5; }
+      .delta.favorable { color: #2d654b; background: #e4f2e8; }
+      .delta.unfavorable { color: #87465b; background: #f7e9ee; }
+      .body-panel { --heading-accent: #386451; }
+      .body-switch { display: flex; gap: 3px; background: #eaf1ed; padding: 3px; border-radius: 999px; }
+      .body-switch button { min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--label); }
+      .body-switch button[aria-pressed="true"] { border-color: #c5dbcb; background: #fbfffb; font-weight: 700; }
+      .body-map { position: relative; height: 254px; max-width: 720px; margin: 8px auto 0; }
+      .athlete { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 188px; height: 248px; object-fit: contain; }
+      .body-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+      .connectors { fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+      .connectors g { stroke: var(--core-link); }
+      [data-zone="arm"] { --zone-color: var(--arm-link); }
+      [data-zone="leg"] { --zone-color: var(--leg-link); }
+      [data-zone="core"] { --zone-color: var(--core-link); }
+      [data-zone="chest"] { --zone-color: #a45244; }
+      [data-zone="shoulders"] { --zone-color: #866821; }
+      [data-zone="waist"] { --zone-color: #3d7428; }
+      [data-zone="hips"] { --zone-color: #327481; }
+      .connectors [data-zone] { stroke: var(--zone-color); }
+      .connectors circle { fill: #fcfffd; stroke-width: 1.6; }
+      .callout { position: absolute; top: var(--top); display: grid; gap: 1px; width: max-content; color: var(--label); transform: translateY(-50%); }
+      .callout.left { left: 5%; }
+      .callout.right { right: 5%; text-align: right; }
+      .callout dt { font-size: 15px; font-weight: 700; }
+      .callout[data-zone] dt { color: var(--zone-color); }
+      .callout dd { font-size: 14px; }
+      .callout strong, .posture strong { color: var(--ink); font-size: 16px; font-weight: 650; }
+      .muscle-label { color: #386f60; }
+      .fat-label { color: #805b3f; }
+      .panel.posture { --heading-accent: #7d572b; }
+      .posture dl { display: grid; margin-top: 13px; }
+      .posture dl div { display: flex; align-items: baseline; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #e9dfda; }
+      .posture dl div:last-child { border: 0; }
+      .posture dt { color: var(--label); font-weight: 650; }
+      .trend-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; margin: -2px 0 4px; color: var(--muted); font-size: 13px; }
+      [hidden] { display: none !important; }
+      body:has(.history-page:not([hidden])) {
+        background: radial-gradient(ellipse at 15% 10%, #d8cee738, transparent 55%),
+          radial-gradient(ellipse at 85% 90%, #ffb6c12e, transparent 55%), #fef2f5;
+      }
+      .history-page { --diary-rose: #a85c56; --diary-border: #eac8d0; max-width: 740px; padding: 78px 20px 140px; }
+      .history-page .top {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 2; height: 58px;
+        display: grid; grid-template-columns: 1fr auto 1fr; padding: 0 14px; gap: 6px;
+        background: #fef2f5e0; backdrop-filter: blur(12px); border-bottom: 1px solid #eac8d080;
+      }
+      .history-page .top h1 { grid-column: 2; color: var(--diary-rose); font-size: 27px; }
+      .history-page .close-button { grid-row: 1; grid-column: 1; justify-self: start; color: #824845; border-color: var(--diary-border); }
+      .history-actions { grid-row: 1; grid-column: 3; justify-self: end; display: flex; gap: 6px; }
+      .history-actions button, .record-actions button {
+        min-height: 36px; padding: 5px 11px; border: 1px solid var(--diary-border);
+        border-radius: 999px; background: #fffafd; color: #824845; font-weight: 700;
+      }
+      .history-actions button:hover, .record-actions button:hover { background: #f8e9ee; }
+      .history-sheet { position: relative; }
+      .history-binding {
+        position: absolute; left: -18px; top: 28px; bottom: 28px; width: 11px; pointer-events: none;
+        background: radial-gradient(circle, #fffcfa 3.5px, #eac8d0 4px, #eac8d0 5px, transparent 5.5px) center top / 11px 47px repeat-y;
+      }
+      .history-paper {
+        position: relative; border: 1.5px solid var(--diary-border); border-radius: 18px;
+        background: #fffcfa; overflow: hidden; box-shadow: 0 2px 0 1px #e8c5cf66, 0 6px 28px #a85c5612;
+      }
+      .history-paper::before { content: ''; position: absolute; inset: 0 auto 0 48px; width: 1px; background: #c4b5d859; pointer-events: none; }
+      .record-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-bottom: 1px solid var(--diary-border); padding: 24px 26px 16px 64px; }
+      .record-heading time { color: var(--diary-rose); font: 700 30px/1 Caveat, "Segoe Print", cursive; }
+      .record-heading span { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: #765e69; }
+      .record-actions { display: flex; gap: 6px; margin-left: auto; }
+      .record-actions button { min-height: 32px; padding: 4px 9px; font-size: 13px; }
+      .record-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; padding: 16px 26px 20px 64px; }
+      .record-card { --card-border: #eac8d0; --card-ink: #6b5660; border-radius: 13px; border: 1.5px solid var(--card-border); background: #fff0f3; }
+      .record-card.segments { --card-border: #dacdeb; --card-ink: #674883; background: #f5effb; }
+      .record-card.circumferences { --card-border: #cce4d8; --card-ink: #386451; background: #eaf7f0; }
+      .record-card.posture { --card-border: #ecdbc2; --card-ink: #7d572b; background: #fff4e4; }
+      .record-card h2 { color: var(--card-ink); font-size: 19px; border-bottom: 1px solid var(--card-border); padding: 8px 0 6px; margin-inline: 12px; }
+      .record-card ul { list-style: none; display: grid; gap: 3px 9px; margin: 0; padding: 7px 12px 9px; }
+      .record-card li { padding-left: 12px; position: relative; min-width: 0; font-size: 14px; line-height: 1.45; }
+      .record-card li::before { content: '✦'; font-size: 8px; position: absolute; top: .62em; left: 0; color: var(--card-ink); }
+      .record-card strong { color: var(--ink); font-weight: 650; }
+      .record-card.body-composition, .record-card.segments { grid-column: 1 / -1; }
+      .record-card.body-composition ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .record-card.circumferences ul, .record-card.segments ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .record-card.segments [data-side="left"] { grid-column: 1; }
+      .record-card.segments [data-side="right"] { grid-column: 2; }
+      .record-card.segments [data-side="center"] { grid-column: 1 / -1; }
+      .history-label { display: block; color: var(--label); }
+      .history-reading { display: inline-block; white-space: nowrap; }
+      .body-composition .history-label { display: inline; margin-right: 5px; }
+      .dial { position: fixed; inset: auto 0 0; z-index: 1; height: 128px; background: linear-gradient(to top, #fef2f5 52%, transparent); pointer-events: none; }
+      .date-track { position: absolute; inset: 0 0 0; width: min(345px, 100%); margin: auto; touch-action: pan-y; cursor: grab; user-select: none; pointer-events: auto; }
+      .date-pill {
+        position: absolute; left: calc(50% - 26px); top: 10px; width: 52px; height: 68px;
+        transform: translate(var(--dial-x), var(--dial-y)) rotate(var(--dial-turn)) scale(var(--dial-scale));
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        border: 1.5px solid var(--diary-border); background: #fff0f3; border-radius: 26px; color: #6b5660;
+      }
+      .date-pill strong { font: 700 21px/1 Caveat, "Segoe Print", cursive; }
+      .date-pill span { font-size: 10px; font-weight: 700; color: #765e69; }
+      .date-pill::after { content: ''; width: 4px; height: 4px; margin-top: 2px; border-radius: 50%; background: var(--diary-rose); }
+      .date-pill[aria-current="date"] { z-index: 1; background: var(--diary-rose); border-color: var(--diary-rose); color: white; box-shadow: 0 0 0 4px #a85c5626, 0 6px 22px #a85c5659; }
+      .date-pill[aria-current="date"] span { color: #fff2ef; }
+      .date-pill[aria-current="date"]::after { background: #fff2ef; }
+      .dial-arrow { position: absolute; z-index: 2; bottom: 12px; min-width: 40px; min-height: 40px; border: 1px solid var(--diary-border); border-radius: 50%; background: #fffafd; font-size: 21px; color: #824845; pointer-events: auto; }
+      #previous-date { right: calc(50% + min(175px, 35%)); }
+      #next-date { left: calc(50% + min(175px, 35%)); }
+      .dial-arrow:disabled { opacity: .38; cursor: default; }
+      .editor-dialog { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 18px; }
+      .editor-dialog[hidden] { display: none; }
+      .editor-backdrop { position: absolute; inset: 0; background: #5d47556e; backdrop-filter: blur(3px); }
+      .editor-card { position: relative; width: min(620px, 100%); max-height: min(720px, calc(100dvh - 36px)); overflow: auto; padding: 22px; border: 1px solid #eac8d0; border-radius: 18px; background: #fffcfa; box-shadow: 0 16px 50px #64465240; }
+      .editor-card h2 { color: #985764; margin-bottom: 4px; }
+      .editor-intro { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+      .editor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px 13px; }
+      .editor-grid label { display: grid; gap: 4px; color: var(--label); font-size: 13px; font-weight: 700; }
+      .editor-grid input { width: 100%; min-height: 38px; padding: 6px 9px; border: 1px solid #dfcfd6; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
+      .editor-grid input:focus { border-color: #a85c8a; outline: 2px solid #a85c8a33; }
+      .editor-error { margin-top: 13px; color: #963d55; font-size: 13px; font-weight: 700; }
+      .editor-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+      .editor-footer button { min-height: 40px; padding: 7px 14px; border: 1px solid #dacbd6; border-radius: 999px; background: #fffafc; color: #614664; font-weight: 700; }
+      .editor-footer button[type="submit"] { border-color: #985764; background: #985764; color: white; }
+      .import-card { width: min(780px, 100%); }
+      .import-summary { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0; color: var(--label); font-size: 13px; }
+      .import-summary span { padding: 4px 8px; border-radius: 999px; background: #f0ecf5; }
+      .import-summary .ready { color: #2d654b; background: #e4f2e8; }
+      .import-summary .warning { color: #805615; background: #fff1d7; }
+      .import-summary .error { color: #87465b; background: #f7e9ee; }
+      .import-table-wrap { max-height: min(360px, 42dvh); overflow: auto; border: 1px solid #eadfe4; border-radius: 10px; }
+      .import-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      .import-table th, .import-table td { padding: 7px 8px; border-bottom: 1px solid #eee4e8; text-align: left; white-space: nowrap; }
+      .import-table th { position: sticky; top: 0; background: #fff4f6; color: var(--label); }
+      .import-table tr:last-child td { border-bottom: 0; }
+      .import-table .ready { color: #2d654b; font-weight: 700; }
+      .import-table .warning { color: #805615; font-weight: 700; }
+      .import-table .error { color: #87465b; font-weight: 700; }
+      .import-table td:last-child { white-space: normal; min-width: 180px; }
+      .editor-footer button:disabled { opacity: .45; cursor: default; }
+      @media (max-width: 520px) {
+        main { padding: 12px 12px 20px; }
+        .top { flex-wrap: wrap; gap: 10px; padding-bottom: 12px; }
+        .identity { width: 100%; flex-wrap: wrap; gap: 4px 12px; }
+        .brand { font-size: 34px; }
+        h1 { font-size: 21px; }
+        .profile { border: 0; padding: 3px 0 0; flex-basis: 100%; }
+        .top-actions { justify-content: space-between; width: 100%; }
+        .custom-range { justify-content: flex-start; margin-top: -3px; gap: 6px; }
+        .custom-range select { max-width: 135px; }
+        .overview, .details, .record-cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+        .details { margin-top: 12px; }
+        .panel { padding: 13px; border-radius: 15px; }
+        h2 { font-size: 20px; }
+        .legend { gap: 7px; font-size: 12px; }
+        .legend i { width: 12px; }
+        .metric, .metric:nth-child(n+7) { grid-column: span 3; }
+        .body-map { height: 278px; }
+        .athlete { width: 132px; height: 218px; }
+        .callout.left { left: 0; }
+        .callout.right { right: 0; }
+        .callout dt { font-size: 14px; }
+        .callout dd { font-size: 13px; }
+        .callout strong { font-size: 14px; }
+        .callout .delta { padding-inline: 2px; font-size: 10px; }
+        .history-page { padding: 74px 12px 140px; }
+        .history-page .top h1 { font-size: 22px; }
+        .history-page .close-button { padding: 4px 8px; font-size: 13px; }
+        .history-actions { gap: 3px; }
+        .history-actions button { min-height: 32px; padding: 4px 7px; font-size: 12px; }
+        .history-binding, .history-paper::before { display: none; }
+        .record-heading, .record-cards { padding-left: 20px; padding-right: 20px; }
+        .record-card.body-composition ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .record-heading time { font-size: 25px; }
+        .record-actions { width: 100%; margin-left: 0; }
+        .record-actions button { flex: 1; }
+        .editor-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+    </style>
+
+    <main id="home">
+      <header class="top">
+        <div class="identity">
+          <span class="brand">Stella health</span>
+          <h1>身体数据</h1>
+          <p class="profile">178 cm · 34 岁 · 男</p>
+        </div>
+        <div class="top-actions">
+          <div class="period-options">
+            <div class="period-switch" role="group" aria-label="比较时段">
+              <button type="button" data-period="week" aria-pressed="false">周</button>
+              <button type="button" data-period="month" aria-pressed="true">月</button>
+              <button type="button" data-period="custom" aria-pressed="false" aria-controls="custom-range">自定义</button>
+            </div>
+          </div>
+          <button class="history-button" id="history-open" type="button">查看历史 <span aria-hidden="true">›</span></button>
+        </div>
+      </header>
+      <div id="custom-range" class="custom-range" hidden>
+        <label>从 <select id="range-start" aria-label="自定义起始测量日期"></select></label>
+        <label>到 <select id="range-end" aria-label="自定义结束测量日期"></select></label>
+      </div>
+
+      <div class="overview">
+        <section class="panel trend" aria-labelledby="trend-title">
+          <div class="panel-head">
+            <h2 id="trend-title">体脂数据</h2>
+            <div class="legend">
+              <span><i></i>实际</span>
+              <span data-guide="target" hidden><i class="target"></i>目标</span>
+              <span data-guide="reference" hidden><i class="reference"></i>参考</span>
+            </div>
+          </div>
+          <div class="trend-meta"><p id="trend-window" aria-live="polite"></p></div>
+          <svg id="chart" viewBox="0 0 520 238" role="group" aria-label="体重、体脂率和骨骼肌测量趋势"></svg>
+        </section>
+
+        <section class="panel composition" aria-labelledby="composition-title">
+          <div class="panel-head"><h2 id="composition-title">基本身体成分</h2></div>
+          <dl id="metrics"></dl>
+        </section>
+      </div>
+
+      <div class="details">
+        <section class="panel body-panel" aria-labelledby="body-title">
+          <div class="panel-head">
+            <h2 id="body-title">身体分区</h2>
+            <div class="body-switch" role="group" aria-label="切换人体数据">
+              <button type="button" data-view="segments" aria-pressed="true" aria-controls="body-readings">节段分析</button>
+              <button type="button" data-view="circumferences" aria-pressed="false" aria-controls="body-readings">身体围度</button>
+            </div>
+          </div>
+          <div class="body-map">
+            <img class="athlete" src="./body-map-athlete-macaron.png" alt="">
+            <svg class="body-links" aria-hidden="true">
+              <g id="body-connectors" class="connectors"></g>
+            </svg>
+            <dl id="body-readings" aria-label="节段分析读数，单位千克"></dl>
+          </div>
+        </section>
+
+        <section class="panel posture" aria-labelledby="posture-title">
+          <div class="panel-head"><h2 id="posture-title">体态问题</h2></div>
+          <dl id="posture-readings"></dl>
+        </section>
+      </div>
+    </main>
+
+    <main id="history" class="history-page" hidden aria-labelledby="history-title">
+      <header class="top">
+        <h1 id="history-title" tabindex="-1">测量历史</h1>
+        <button id="history-close" class="close-button" type="button">‹ 返回身体数据</button>
+        <div class="history-actions"><button id="import-records" type="button">导入预览</button><button id="new-record" type="button">＋ 新增记录</button></div>
+      </header>
+      <article class="history-sheet">
+        <span class="history-binding" aria-hidden="true"></span>
+        <div class="history-paper">
+          <header class="record-heading" aria-live="polite">
+            <time id="history-date"></time><span id="history-weekday"></span>
+            <div class="record-actions"><button id="record-edit" type="button">编辑此条</button><button id="record-delete" type="button">删除</button></div>
+          </header>
+          <div id="record-cards" class="record-cards"></div>
+        </div>
+      </article>
+      <nav class="dial" aria-label="选择测量日期">
+        <button class="dial-arrow" id="previous-date" type="button" aria-label="上一次测量">‹</button>
+        <div id="date-track" class="date-track"></div>
+        <button class="dial-arrow" id="next-date" type="button" aria-label="下一次测量">›</button>
+      </nav>
+    </main>
+
+    <section id="record-editor" class="editor-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="editor-title">
+      <div class="editor-backdrop" data-editor-close></div>
+      <form id="record-form" class="editor-card" novalidate>
+        <h2 id="editor-title">新增测量记录</h2>
+        <p class="editor-intro">只填写这次实际测量到的项目，留空会保持缺失，不会自动补零。</p>
+        <div class="editor-grid">
+          <label>测量日期<input name="date" type="date" required></label>
+          <label>体重（kg）<input name="weight" type="number" min="0" step="0.1" inputmode="decimal"></label>
+          <label>体脂率（%）<input name="fat" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>
+          <label>体脂肪（kg）<input name="fatMass" type="number" min="0" step="0.1" inputmode="decimal"></label>
+          <label>骨骼肌（kg）<input name="muscle" type="number" min="0" step="0.1" inputmode="decimal"></label>
+          <label>身体水分（kg）<input name="water" type="number" min="0" step="0.1" inputmode="decimal"></label>
+          <label>基础代谢（kcal）<input name="metabolism" type="number" min="0" step="1" inputmode="numeric"></label>
+          <label>身体年龄（岁）<input name="bodyAge" type="number" min="0" max="150" step="1" inputmode="numeric"></label>
+          <label>腰臀比<input name="ratio" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>体型<input name="bodyType" type="text" maxlength="20"></label>
+        </div>
+        <p id="editor-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-footer"><button id="editor-cancel" type="button">取消</button><button type="submit">保存记录</button></div>
+      </form>
+    </section>
+
+    <input id="import-file" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+    <section id="import-dialog" class="editor-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="import-title">
+      <div class="editor-backdrop" data-import-close></div>
+      <div class="editor-card import-card">
+        <h2 id="import-title">导入记录预览</h2>
+        <p id="import-file-name" class="editor-intro">选择 JSON 或 CSV 后，数据只会先在这里解析和校验。</p>
+        <div id="import-summary" class="import-summary" aria-live="polite"></div>
+        <div class="import-table-wrap">
+          <table class="import-table">
+            <thead><tr><th>行</th><th>日期</th><th>体重</th><th>体脂率</th><th>骨骼肌</th><th>结果</th><th>说明</th></tr></thead>
+            <tbody id="import-rows"><tr><td colspan="7">尚未选择文件</td></tr></tbody>
+          </table>
+        </div>
+        <p id="import-error" class="editor-error" role="alert" hidden></p>
+        <div class="editor-footer"><button id="import-cancel" type="button">取消</button><button id="import-apply" type="button" disabled>确认导入</button></div>
+      </div>
+    </section>
+
+    <script>
+      // Independent sample records for the local preview.
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      function localDate(date) {
+        return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+          .map(number => String(number).padStart(2, '0')).join('-');
+      }
+      function daysAgo(days) {
+        const date = new Date(today);
+        date.setDate(date.getDate() - days);
+        return localDate(date);
+      }
+      const todayKey = localDate(today);
+      const demoRecords = [
+        {
+          date: daysAgo(57), weight: 72.6, fat: 23.7, muscle: 30.7,
+          posture: { pelvis: 10.6, neck: 12.3, shoulders: 5.2 },
+          postureAssessment: { method: 'demo-device-v1', grades: { pelvis: 'moderate', neck: 'mild', shoulders: 'mild' } },
+        },
+        {
+          date: daysAgo(27), weight: 72.2, fat: 23.4, muscle: 30.9,
+          measurements: { chest: 94.0, waist: 82.3, hips: 97.9, leftThigh: 53.2, rightThigh: 53.9 },
+        },
+        { date: daysAgo(15), weight: 72.5, fat: 22.6, muscle: 31.3 },
+        {
+          date: daysAgo(5), weight: 71.9, fat: 22.9, fatMass: 16.5, muscle: 31.0,
+          water: 42.0, metabolism: 1640, bodyAge: 34, ratio: 0.83,
+          measurements: { chest: 94.3, shoulders: 45.18, waist: 81.6, hips: 98.2, leftArm: 31.3, rightArm: 32.1, leftThigh: 53.6, rightThigh: 54.1 },
+          posture: { pelvis: 9.4, neck: 11.2, shoulders: 4.8 },
+          postureAssessment: { method: 'demo-device-v1', grades: { pelvis: 'mild', neck: 'mild', shoulders: 'mild' } },
+          segments: {
+            leftArm: { muscle: 2.59, fat: 1.22 }, rightArm: { muscle: 2.7, fat: 1.08 },
+            torso: { muscle: 23.28, fat: 6.52 },
+            leftLeg: { muscle: 8.18, fat: 2.68 }, rightLeg: { muscle: 8.27, fat: 2.61 },
+          },
+        },
+        {
+          date: daysAgo(1), weight: 71.6, fat: 21.8, fatMass: 15.6, muscle: 31.6,
+          water: 41.8, metabolism: 1632, bodyAge: 32, ratio: 0.82, bodyType: '均衡型',
+          measurements: { waist: 80.5 },
+          segments: {
+            leftArm: { muscle: 2.64, fat: 1.14 }, rightArm: { muscle: 2.73, fat: 1.03 },
+            torso: { muscle: 23.52, fat: 6.31 },
+            leftLeg: { muscle: 8.27, fat: 2.61 }, rightLeg: { muscle: 8.35, fat: 2.54 },
+          },
+          statuses: { fat: 'standard', fatMass: 'standard', water: 'low', metabolism: 'high' },
+        },
+      ];
+
+      const STORAGE_KEY = 'stella-health.body-data.demo.v1';
+      function cloneRecords(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+      function loadRecords() {
+        try {
+          const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (Array.isArray(stored) && stored.length && stored.every(record => record?.date)) {
+            return stored.sort((a, b) => a.date.localeCompare(b.date));
+          }
+        } catch (error) {
+          // file:// previews may not expose storage; keep the in-memory demo working.
+        }
+        return cloneRecords(demoRecords);
+      }
+      function saveRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch (error) {
+          // Persistence is an enhancement for the local preview, not a reason to block editing.
+        }
+      }
+      let records = loadRecords();
+
+      const metrics = [
+        ['weight', '体重', 'kg', 1], ['bmi', 'BMI', '', 1], ['fat', '体脂率', '%', 1],
+        ['fatMass', '体脂肪', 'kg', 1], ['muscle', '骨骼肌', 'kg', 1], ['water', '身体水分', 'kg', 1],
+        ['metabolism', '基础代谢', 'kcal', 0], ['bodyAge', '身体年龄', '岁', 0],
+        ['ratio', '腰臀比', '', 2], ['bodyType', '体型', '', 0],
+      ];
+      const statusText = { standard: '标准', low: '偏低', high: '偏高' };
+      const postureFields = [['pelvis', '骨盆前倾', '°'], ['neck', '颈椎前倾', '°'], ['shoulders', '高低肩', 'mm']];
+      const heightInMeters = 1.78;
+      const preferredDirection = {
+        weight: null, bmi: null, fat: 'down', fatMass: 'down', muscle: 'up',
+        water: null, metabolism: null, bodyAge: null, ratio: null, bodyType: null,
+      };
+      const circumferencePreference = {
+        chest: 'up', shoulders: null, leftArm: null, rightArm: null,
+        waist: 'down', hips: 'up', leftThigh: 'up', rightThigh: 'up',
+      };
+      const segmentPreference = { muscle: 'up', fat: 'down' };
+      const postureGrade = { none: 0, mild: 1, moderate: 2, marked: 3 };
+      // This sample report encodes both angles as deviations from its reference, and shoulders as a side-to-side gap.
+      const postureDeviationMetrics = {
+        'demo-device-v1': { pelvis: '骨盆前倾偏差', neck: '颈椎前倾偏差', shoulders: '左右肩高度差' },
+      };
+      let period = 'month';
+      let customStart = records[0].date;
+      let customEnd = records.at(-1).date;
+      let bodyView = 'segments';
+      const getMetric = (record, key) => key === 'bmi' && typeof record.weight === 'number'
+        ? record.weight / heightInMeters ** 2
+        : record[key];
+
+      function readings(getValue) {
+        return records.slice().reverse().filter(record => record.date <= periodEnd())
+          .map(record => ({ value: getValue(record), record })).filter(reading => reading.value != null);
+      }
+
+      function periodStart() {
+        if (period === 'week') return daysAgo(7);
+        if (period === 'custom') return customStart;
+        const date = new Date(today);
+        const day = date.getDate();
+        date.setDate(1);
+        date.setMonth(date.getMonth() - 1);
+        const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+        date.setDate(Math.min(day, endOfMonth));
+        return localDate(date);
+      }
+
+      function inPeriod(record) {
+        return record.date >= periodStart() && record.date <= periodEnd();
+      }
+
+      function periodEnd() {
+        return period === 'custom' ? customEnd : todayKey;
+      }
+
+      function baselineReading(observations, beginning) {
+        return observations.find(({ record }) => record.date <= beginning);
+      }
+
+      function change(getValue, digits, assess) {
+        const observations = readings(getValue);
+        const within = observations.filter(({ record }) => inPeriod(record));
+        if (!within.length) return '';
+        const baseline = baselineReading(observations, periodStart()) ?? within.at(-1);
+        const latest = within[0];
+        if (latest.record === baseline.record) return '';
+        const first = baseline.value;
+        const last = latest.value;
+        if (typeof last !== 'number') return first === last ? '' : '<span class="delta changed" aria-label="体型有变化">有变化</span>';
+        const difference = Number((last - first).toFixed(digits));
+        const up = difference > 0;
+        const direction = up ? 'up' : difference < 0 ? 'down' : '';
+        const { tone = 'neutral', hint = '' } = assess?.({ baseline, latest, direction }) ?? {};
+        if (!difference && tone === 'neutral') return '';
+        const amount = Math.abs(difference).toFixed(digits);
+        const title = hint ? ` title="${hint}"` : '';
+        const readout = difference ? `${up ? '↑' : '↓'} ${amount}` : hint;
+        const spoken = difference ? `${up ? '上升' : '下降'} ${amount}${hint ? '，' + hint : ''}` : hint;
+        return `<span class="delta ${direction} ${tone}"${title} aria-label="${spoken}">${readout}</span>`;
+      }
+
+      function trainingChange(getValue, digits, preferred) {
+        return change(getValue, digits, ({ direction }) => {
+          if (!preferred || !direction) return;
+          return direction === preferred
+            ? { tone: 'favorable', hint: '符合训练偏好' }
+            : { tone: 'unfavorable', hint: '偏离训练偏好' };
+        });
+      }
+
+      function assessPosture(key, baseline, latest) {
+        const before = baseline.record.postureAssessment;
+        const after = latest.record.postureAssessment;
+        if (!before?.method || before.method !== after?.method) return { hint: '缺少同口径测量' };
+        const first = postureGrade[before.grades?.[key]];
+        const last = postureGrade[after.grades?.[key]];
+        const gradeDirection = Number.isInteger(first) && Number.isInteger(last) ? Math.sign(last - first) : 0;
+        const metric = postureDeviationMetrics[before.method]?.[key];
+        if (metric && Number.isFinite(baseline.value) && Number.isFinite(latest.value)) {
+          const deviation = Number((Math.abs(latest.value) - Math.abs(baseline.value)).toFixed(1));
+          if (deviation && gradeDirection && Math.sign(deviation) !== gradeDirection) {
+            return { hint: '数值偏差和报告分级方向不同' };
+          }
+          if (deviation < 0) return { tone: 'favorable', hint: `${metric}缩小` };
+          if (deviation > 0) return { tone: 'unfavorable', hint: `${metric}扩大` };
+        }
+        if (gradeDirection < 0) return { tone: 'favorable', hint: '同方法评估分级减轻' };
+        if (gradeDirection > 0) return { tone: 'unfavorable', hint: '同方法评估分级加重' };
+        return { hint: metric ? '同方法评估偏差未变' : '缺少可判断升降的指标定义' };
+      }
+
+      function displayValue(value, digits) {
+        if (value == null) return '—';
+        return typeof value === 'number' && digits != null ? value.toFixed(digits) : String(value);
+      }
+
+      function renderMetrics() {
+        document.querySelector('#metrics').innerHTML = metrics.map(([key, label, unit, digits]) => {
+          const getValue = record => getMetric(record, key);
+          const [latest] = readings(getValue);
+          const status = latest?.record.statuses?.[key];
+          return `<div class="metric" data-metric="${key}">
+            <dt class="metric-name">${label}${status ? `<span class="status ${status}">${statusText[status]}</span>` : ''}</dt>
+            <dd class="metric-data"><span class="metric-value">${displayValue(latest?.value, digits)}${latest && unit ? `<span class="unit">${unit}</span>` : ''}</span>${trainingChange(getValue, digits, preferredDirection[key])}</dd>
+          </div>`;
+        }).join('');
+      }
+
+      const bodyViews = {
+        segments: {
+          title: '节段分析', unit: '千克',
+          fields: [
+            ['rightArm', '右上肢', 'left', 18, .34, .348],
+            ['leftArm', '左上肢', 'right', 18, .646, .348],
+            ['torso', '躯干', 'left', 51, .485, .387],
+            ['rightLeg', '右下肢', 'left', 81, .426, .672],
+            ['leftLeg', '左下肢', 'right', 81, .549, .672],
+          ],
+        },
+        circumferences: {
+          title: '身体围度', unit: '厘米',
+          fields: [
+            ['chest', '胸围', 'left', 12, .467, .332],
+            ['shoulders', '肩宽', 'right', 12, .594, .274],
+            ['rightArm', '右上臂', 'left', 36, .344, .343],
+            ['leftArm', '左上臂', 'right', 36, .637, .343],
+            ['waist', '腰围', 'left', 59, .472, .412],
+            ['hips', '臀围', 'right', 59, .566, .51],
+            ['rightThigh', '右大腿', 'left', 83, .425, .622],
+            ['leftThigh', '左大腿', 'right', 83, .551, .622],
+          ],
+        },
+      };
+      function bodyZone(key) {
+        if (key.endsWith('Arm')) return 'arm';
+        if (key.endsWith('Leg') || key.endsWith('Thigh')) return 'leg';
+        if (['chest', 'shoulders', 'waist', 'hips'].includes(key)) return key;
+        return 'core';
+      }
+
+      function numberWithUnit(value, unit, digits) {
+        return `<strong>${displayValue(value, digits)}</strong>${value != null ? `<span class="unit">${unit}</span>` : ''}`;
+      }
+
+      function showBody(viewName) {
+        bodyView = viewName;
+        const view = bodyViews[viewName];
+        const list = document.querySelector('#body-readings');
+        list.setAttribute('aria-label', `${view.title}读数，单位${view.unit}`);
+        list.innerHTML = view.fields.map(([key, label, side, y]) => {
+          const result = viewName === 'segments'
+            ? ['muscle', 'fat'].map((name, index) => {
+              const getValue = record => record.segments?.[key]?.[name];
+              const [last] = readings(getValue);
+              return `<dd><span class="${name}-label">${index === 0 ? '肌肉' : '脂肪'}</span> ${numberWithUnit(last?.value, 'kg', 2)} ${trainingChange(getValue, 2, segmentPreference[name])}</dd>`;
+            }).join('')
+            : `<dd>${numberWithUnit(readings(record => record.measurements?.[key])[0]?.value, 'cm')} ${trainingChange(record => record.measurements?.[key], 2, circumferencePreference[key])}</dd>`;
+          return `<div class="callout ${side}" style="--top: ${y}%" data-region="${key}" data-zone="${bodyZone(key)}"><dt>${label}</dt>${result}</div>`;
+        }).join('');
+        document.querySelectorAll('.body-switch button').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.view === viewName));
+        });
+        drawBodyLinks();
+      }
+
+      const bodyMap = document.querySelector('.body-map');
+      const athlete = bodyMap.querySelector('.athlete');
+      function drawBodyLinks() {
+        if (!bodyMap.clientWidth || !athlete.naturalWidth) return;
+        const width = bodyMap.clientWidth;
+        const height = bodyMap.clientHeight;
+        const ratio = Math.min(athlete.clientWidth / athlete.naturalWidth, athlete.clientHeight / athlete.naturalHeight);
+        const imageWidth = athlete.naturalWidth * ratio;
+        const imageHeight = athlete.naturalHeight * ratio;
+        const links = bodyMap.querySelector('.body-links');
+        links.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        links.querySelector('g').innerHTML = bodyViews[bodyView].fields.map(([key, , side, y, xFraction, yFraction]) => {
+          const callout = bodyMap.querySelector(`[data-region="${key}"]`);
+          const left = side === 'left';
+          const x = left ? callout.offsetLeft + callout.offsetWidth + 5 : callout.offsetLeft - 5;
+          const fromY = height * y / 100;
+          const tipX = (width - imageWidth) / 2 + xFraction * imageWidth;
+          const tipY = (height - imageHeight) / 2 + yFraction * imageHeight;
+          const bend = x + (tipX - x) * .50;
+          return `<g data-link="${key}" data-zone="${bodyZone(key)}"><polyline points="${x},${fromY} ${bend},${fromY} ${tipX},${tipY}"/><circle cx="${tipX}" cy="${tipY}" r="3"/></g>`;
+        }).join('');
+      }
+      athlete.addEventListener('load', drawBodyLinks);
+      new ResizeObserver(drawBodyLinks).observe(bodyMap);
+      document.fonts.ready.then(drawBodyLinks);
+
+      document.querySelectorAll('.body-switch button').forEach(button => {
+        button.addEventListener('click', () => showBody(button.dataset.view));
+      });
+      function renderPosture() {
+        document.querySelector('#posture-readings').innerHTML = postureFields.map(([key, label, unit]) => {
+          const getValue = record => record.posture?.[key];
+          const [last] = readings(getValue);
+          const delta = change(getValue, 1, ({ baseline, latest }) => assessPosture(key, baseline, latest));
+          return `<div data-posture="${key}"><dt>${label}</dt><dd>${numberWithUnit(last?.value, unit)} ${delta}</dd></div>`;
+        }).join('');
+      }
+
+      const chart = document.querySelector('#chart');
+      const series = [
+        { key: 'weight', name: '体重', unit: 'kg', color: '#995d72', range: [70.5, 73.5] },
+        { key: 'fat', name: '体脂率', unit: '%', color: '#926139', range: [20, 25] },
+        { key: 'muscle', name: '骨骼肌', unit: 'kg', color: '#367260', range: [29.5, 32.5] },
+      ];
+      const guideStyles = { target: 'goal', reference: 'reference' };
+      const isSourcedGuide = guide => Number.isFinite(guide?.value) && typeof guide?.source === 'string' && Boolean(guide.source.trim());
+      const numberLabel = (value, unit) => `${displayValue(value, 1)}${unit === '%' ? '%' : ' ' + unit}`;
+      const seriesPoints = [];
+      const chartLines = [];
+      const mobile = matchMedia('(max-width: 520px)');
+      let chartWidth = 520;
+      let tip;
+
+      function renderChart() {
+        const visibleRecords = records.filter(inPeriod);
+        chartWidth = mobile.matches ? 340 : 520;
+        chart.setAttribute('viewBox', `0 0 ${chartWidth} 238`);
+        const left = mobile.matches ? 76 : 92;
+        const right = chartWidth - 24;
+        const beginning = periodStart();
+        const ending = periodEnd();
+        const origin = Date.parse(beginning);
+        const timespan = Date.parse(ending) - origin;
+        const xFor = date => timespan ? left + (right - left) * (Date.parse(date) - origin) / timespan : (left + right) / 2;
+        const dateLabel = key => key.slice(5).replace('-', '/');
+        document.querySelector('#trend-window').textContent = beginning === ending ? beginning : `${beginning} 至 ${ending}`;
+        seriesPoints.length = 0;
+        chartLines.length = 0;
+        chart.removeAttribute('data-reading');
+        for (const key of Object.keys(guideStyles)) {
+          document.querySelector(`[data-guide="${key}"]`).hidden = !series.some(item => isSourcedGuide(item[key]));
+        }
+
+        const seriesMarkup = series.map((item, row) => {
+          const guides = Object.entries(guideStyles).flatMap(([key, kind]) =>
+            isSourcedGuide(item[key]) ? [{ kind, value: item[key].value, source: item[key].source.trim() }] : []);
+          const guideValues = guides.map(guide => guide.value);
+          const min = Math.min(item.range[0], ...guideValues);
+          const max = Math.max(item.range[1], ...guideValues);
+          const top = 15 + 68 * row;
+          const yFor = value => top + 44 * (max - value) / (max - min);
+          const points = [];
+          const pieces = [];
+          let piece = [];
+          for (const record of visibleRecords) {
+            if (record[item.key] == null) {
+              if (piece.length) pieces.push(piece);
+              piece = [];
+              continue;
+            }
+            const point = {
+              x: xFor(record.date), y: yFor(record[item.key]), label: numberLabel(record[item.key], item.unit),
+              date: record.date, seriesIndex: row, pointIndex: points.length,
+            };
+            piece.push(point);
+            points.push(point);
+          }
+          if (piece.length) pieces.push(piece);
+          seriesPoints.push(points);
+          const lines = pieces.filter(segment => segment.length > 1).map(segment => {
+            const coordinates = segment.map(({ x, y }) => `${x},${y}`).join(' ');
+            chartLines.push({ vertices: segment, kind: 'actual' });
+            return `<polyline class="track" points="${coordinates}"/>`;
+          }).join('');
+          const baseline = baselineReading(readings(record => record[item.key]), beginning);
+          const first = points[0];
+          let carry = '';
+          if (baseline && baseline.record.date < beginning && (first?.x ?? right) > left) {
+            const endX = first?.x ?? right;
+            const y = yFor(baseline.value);
+            const vertices = [{ x: left, y }, { x: endX, y }];
+            if (first && first.y !== y) vertices.push({ x: endX, y: first.y });
+            carry = comparisonLine('carry', item, baseline.value, `${dateLabel(baseline.record.date)} 实测`, vertices);
+          }
+          const guideMarkup = guides.map(({ kind, value, source }) => {
+            const y = yFor(value);
+            return comparisonLine(kind, item, value, source, [{ x: left, y }, { x: right, y }]);
+          }).join('');
+          return `<g stroke="${item.color}" style="color: ${item.color}">
+            <path class="guide" d="M${left - 8} ${top + 53}H${right + 8}"/>
+            <text class="series-label" stroke="none" x="2" y="${top + 25}">${item.name}</text>
+            <text class="series-unit" stroke="none" x="${item.name.length * 14 + 8}" y="${top + 25}">${item.unit}</text>
+            ${guideMarkup}
+            ${carry}${lines}
+            ${points.map((point, index) => `<g class="point" role="button" tabindex="0" data-series="${row}" data-point="${index}" aria-label="${item.name} ${point.label}，${point.date}">
+              <circle class="hit" cx="${point.x}" cy="${point.y}" r="11" fill="transparent" stroke="none"/>
+              <circle class="dot" cx="${point.x}" cy="${point.y}" r="3.5"/>
+            </g>`).join('')}
+          </g>`;
+        }).join('');
+        const labels = axisDates(beginning, ending, visibleRecords, xFor).map(date => `<text class="axis" text-anchor="middle" x="${xFor(date)}" y="230">${dateLabel(date)}</text>`);
+        chart.innerHTML = seriesMarkup + labels.join('')
+          + '<g class="chart-tip" visibility="hidden" aria-hidden="true"><rect rx="8"/><text class="tip-value" y="17" text-anchor="middle"></text><text class="tip-note" y="33" text-anchor="middle"></text></g>';
+        tip = chart.querySelector('.chart-tip');
+      }
+
+      function comparisonLine(kind, item, value, note, vertices) {
+        const label = numberLabel(value, item.unit);
+        const index = chartLines.push({ kind, label, note, vertices }) - 1;
+        const points = vertices.map(({ x, y }) => `${x},${y}`).join(' ');
+        const accessibleLabel = `${item.name} ${label}，${note}`.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+        return `<polyline class="track ${kind} line-focus" data-line="${index}" points="${points}"
+          tabindex="0" role="img" aria-label="${accessibleLabel}"/>`;
+      }
+
+      function axisDates(beginning, ending, visibleRecords, xFor) {
+        const labels = [beginning];
+        for (const { date } of visibleRecords) {
+          if (xFor(date) - xFor(labels.at(-1)) >= 39 && xFor(ending) - xFor(date) >= 39) labels.push(date);
+        }
+        if (beginning !== ending) labels.push(ending);
+        return labels;
+      }
+
+      function clearPoint() {
+        chart.querySelector('.point.active')?.classList.remove('active');
+        tip.setAttribute('visibility', 'hidden');
+        chart.removeAttribute('data-reading');
+      }
+      function showTooltip(kind, label, note, x, y) {
+        const width = note ? 113 : 87;
+        const height = note ? 42 : 25;
+        const left = Math.max(2, Math.min(chartWidth - width - 2, x - width / 2));
+        const top = y >= height + 7 ? y - height - 7 : y + 8;
+        tip.setAttribute('transform', `translate(${left} ${top})`);
+        tip.querySelector('rect').setAttribute('width', width);
+        tip.querySelector('rect').setAttribute('height', height);
+        for (const [selector, content] of [['.tip-value', label], ['.tip-note', note]]) {
+          const text = tip.querySelector(selector);
+          text.setAttribute('x', width / 2);
+          text.textContent = content;
+        }
+        chart.dataset.reading = kind;
+        tip.setAttribute('visibility', 'visible');
+      }
+      function showPoint(seriesIndex, pointIndex) {
+        const point = seriesPoints[seriesIndex][pointIndex];
+        clearPoint();
+        chart.querySelector(`.point[data-series="${seriesIndex}"][data-point="${pointIndex}"]`).classList.add('active');
+        showTooltip('actual', point.label, '', point.x, point.y);
+      }
+
+      function nearestOnLine(coordinate, a, b) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const lengthSquared = dx * dx + dy * dy;
+        const ratio = lengthSquared ? ((coordinate.x - a.x) * dx + (coordinate.y - a.y) * dy) / lengthSquared : 0;
+        const fraction = Math.max(0, Math.min(1, ratio));
+        const x = a.x + fraction * dx;
+        const y = a.y + fraction * dy;
+        return { x, y, fraction, distance: Math.hypot(coordinate.x - x, coordinate.y - y) };
+      }
+
+      function showComparison(line, x, y) {
+        clearPoint();
+        showTooltip(line.kind, line.label, line.note, x, y);
+      }
+
+      function showFocusedLine(element) {
+        const line = chartLines[Number(element.dataset.line)];
+        const [first, second] = line.vertices;
+        showComparison(line, (first.x + second.x) / 2, (first.y + second.y) / 2);
+      }
+
+      function handleChartPointer(event, touch = false) {
+        const matrix = chart.getScreenCTM();
+        if (!matrix) return;
+        const coordinate = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+        let bestPoint;
+        for (const [seriesIndex, points] of seriesPoints.entries()) {
+          for (const [pointIndex, point] of points.entries()) {
+            const distance = Math.hypot(coordinate.x - point.x, coordinate.y - point.y);
+            if (distance <= (touch ? 9 : 4.5) && (!bestPoint || distance < bestPoint.distance)) {
+              bestPoint = { seriesIndex, pointIndex, distance };
+            }
+          }
+        }
+        if (bestPoint) return showPoint(bestPoint.seriesIndex, bestPoint.pointIndex);
+
+        let bestLine;
+        for (const line of chartLines) {
+          for (let index = 0; index < line.vertices.length - 1; index++) {
+            const a = line.vertices[index];
+            const b = line.vertices[index + 1];
+            const hit = nearestOnLine(coordinate, a, b);
+            if (hit.distance <= (touch ? 12 : 7) && (!bestLine || hit.distance < bestLine.distance)) {
+              bestLine = { ...hit, line, index: index + (hit.fraction >= .5 ? 1 : 0) };
+            }
+          }
+        }
+        if (!bestLine) {
+          clearPoint();
+          return;
+        }
+        const { line, x, y, index } = bestLine;
+        if (line.kind === 'actual') {
+          const point = line.vertices[index];
+          showPoint(point.seriesIndex, point.pointIndex);
+        } else {
+          showComparison(line, x, y);
+        }
+      }
+      chart.addEventListener('pointermove', event => {
+        if (event.pointerType !== 'touch') handleChartPointer(event);
+      });
+      chart.addEventListener('click', event => handleChartPointer(event, event.pointerType === 'touch'));
+      chart.addEventListener('pointerleave', event => {
+        if (event.pointerType !== 'touch' && !chart.contains(document.activeElement)) clearPoint();
+      });
+      chart.addEventListener('focusin', event => {
+        if (event.target.matches('.point')) showPoint(event.target.dataset.series, event.target.dataset.point);
+        if (event.target.matches('.line-focus')) showFocusedLine(event.target);
+      });
+      chart.addEventListener('focusout', clearPoint);
+      chart.addEventListener('keydown', event => {
+        if (event.key === 'Escape') clearPoint();
+        if (event.target.matches('.point,.line-focus') && ['Enter', ' '].includes(event.key)) {
+          event.preventDefault();
+          if (event.target.matches('.point')) showPoint(event.target.dataset.series, event.target.dataset.point);
+          else showFocusedLine(event.target);
+        }
+      });
+
+      const rangeStart = document.querySelector('#range-start');
+      const rangeEnd = document.querySelector('#range-end');
+      function refreshDateOptions() {
+        const dateOptions = records.slice().reverse().map(({ date }) => `<option value="${date}">${date}</option>`).join('');
+        rangeStart.innerHTML = dateOptions;
+        rangeEnd.innerHTML = dateOptions;
+        if (!records.some(record => record.date === customStart)) customStart = records[0].date;
+        if (!records.some(record => record.date === customEnd)) customEnd = records.at(-1).date;
+        rangeStart.value = customStart;
+        rangeEnd.value = customEnd;
+      }
+      refreshDateOptions();
+      rangeStart.addEventListener('change', () => {
+        customStart = rangeStart.value;
+        if (customStart > customEnd) customEnd = customStart;
+        renderOverview();
+      });
+      rangeEnd.addEventListener('change', () => {
+        customEnd = rangeEnd.value;
+        if (customEnd < customStart) customStart = customEnd;
+        renderOverview();
+      });
+
+      function renderOverview() {
+        document.querySelectorAll('[data-period]').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.dataset.period === period));
+        });
+        document.querySelector('#custom-range').hidden = period !== 'custom';
+        rangeStart.value = customStart;
+        rangeEnd.value = customEnd;
+        renderMetrics();
+        renderChart();
+        showBody(bodyView);
+        renderPosture();
+      }
+
+      document.querySelectorAll('[data-period]').forEach(button => {
+        button.addEventListener('click', () => {
+          period = button.dataset.period;
+          renderOverview();
+        });
+      });
+      mobile.addEventListener('change', renderChart);
+      renderOverview();
+
+      const home = document.querySelector('#home');
+      const history = document.querySelector('#history');
+      const track = document.querySelector('#date-track');
+      const previous = document.querySelector('#previous-date');
+      const next = document.querySelector('#next-date');
+      const dateHeading = document.querySelector('#history-date');
+      const weekdayHeading = document.querySelector('#history-weekday');
+      const dateCards = document.querySelector('#record-cards');
+      const friendlyDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
+      const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+      const shortMonth = new Intl.DateTimeFormat('en-US', { month: 'short' });
+      let recordIndex = records.length - 1;
+      let dragStart;
+      let skipClick = false;
+      const editor = document.querySelector('#record-editor');
+      const recordForm = document.querySelector('#record-form');
+      const editorTitle = document.querySelector('#editor-title');
+      const editorError = document.querySelector('#editor-error');
+      const editorCancel = document.querySelector('#editor-cancel');
+      const recordEdit = document.querySelector('#record-edit');
+      const recordDelete = document.querySelector('#record-delete');
+      const newRecord = document.querySelector('#new-record');
+      const importButton = document.querySelector('#import-records');
+      const importFile = document.querySelector('#import-file');
+      const importDialog = document.querySelector('#import-dialog');
+      const importFileName = document.querySelector('#import-file-name');
+      const importSummary = document.querySelector('#import-summary');
+      const importRows = document.querySelector('#import-rows');
+      const importError = document.querySelector('#import-error');
+      const importCancel = document.querySelector('#import-cancel');
+      const importApply = document.querySelector('#import-apply');
+      const numericEditorFields = ['weight', 'fat', 'fatMass', 'muscle', 'water', 'metabolism', 'bodyAge', 'ratio'];
+      let editingIndex = null;
+      let editorReturnFocus;
+      let pendingImport = [];
+
+      function setEditorError(message = '') {
+        editorError.textContent = message;
+        editorError.hidden = !message;
+      }
+
+      function openEditor(index = null) {
+        editingIndex = index;
+        editorReturnFocus = index == null ? newRecord : recordEdit;
+        const record = index == null ? { date: todayKey } : records[index];
+        editorTitle.textContent = index == null ? '新增测量记录' : '编辑测量记录';
+        recordForm.elements.date.value = record.date || todayKey;
+        numericEditorFields.forEach(key => {
+          recordForm.elements[key].value = record[key] == null ? '' : record[key];
+        });
+        recordForm.elements.bodyType.value = record.bodyType || '';
+        setEditorError();
+        editor.hidden = false;
+        recordForm.elements.date.focus();
+      }
+
+      function closeEditor() {
+        editor.hidden = true;
+        setEditorError();
+        editorReturnFocus?.focus();
+      }
+
+      function readEditorValue(name) {
+        const value = recordForm.elements[name].value.trim();
+        return value === '' ? null : Number(value);
+      }
+
+      function readEditorRecord() {
+        return {
+          date: recordForm.elements.date.value,
+          ...Object.fromEntries(numericEditorFields.map(key => [key, readEditorValue(key)])),
+          bodyType: recordForm.elements.bodyType.value.trim() || null,
+        };
+      }
+
+      function validateEditorRecord(next) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(next.date) || Number.isNaN(new Date(`${next.date}T12:00:00`).getTime())) {
+          return '请填写有效的测量日期。';
+        }
+        if (next.date > todayKey) return '测量日期不能晚于今天。';
+        const rules = {
+          weight: [0, '体重'], fat: [100, '体脂率'], fatMass: [0, '体脂肪'], muscle: [0, '骨骼肌'],
+          water: [0, '身体水分'], metabolism: [0, '基础代谢'], bodyAge: [150, '身体年龄'], ratio: [0, '腰臀比'],
+        };
+        for (const [key, [upper, label]] of Object.entries(rules)) {
+          const value = next[key];
+          if (value == null) continue;
+          if (!Number.isFinite(value) || value < 0 || (upper === 100 && value > upper) || (upper === 150 && value > upper) || (key === 'ratio' && value === 0)) {
+            return `${label}的数值不符合输入规则。`;
+          }
+        }
+        const hasMeasurement = numericEditorFields.some(key => next[key] != null) || next.bodyType;
+        if (!hasMeasurement) return '请至少填写一项测量数据。';
+        const duplicate = records.findIndex((record, index) => index !== editingIndex && record.date === next.date);
+        if (duplicate >= 0) return '已有同日测量记录，请直接编辑已有记录；本轮不会自动覆盖。';
+        return '';
+      }
+
+      function saveEditorRecord(event) {
+        event.preventDefault();
+        const next = readEditorRecord();
+        const error = validateEditorRecord(next);
+        if (error) {
+          setEditorError(error);
+          return;
+        }
+        const previous = editingIndex == null ? {} : records[editingIndex];
+        const saved = {
+          ...cloneRecords(previous),
+          ...next,
+        };
+        if (editingIndex == null) records.push(saved);
+        else records[editingIndex] = saved;
+        records.sort((a, b) => a.date.localeCompare(b.date));
+        recordIndex = records.findIndex(record => record.date === saved.date);
+        saveRecords();
+        refreshDateOptions();
+        renderOverview();
+        renderHistory(recordIndex);
+        closeEditor();
+      }
+
+      function deleteCurrentRecord() {
+        if (records.length <= 1) {
+          window.alert('至少保留一条虚构测量记录，才能继续预览。');
+          return;
+        }
+        const record = records[recordIndex];
+        if (!window.confirm(`确定删除 ${record.date} 的测量记录吗？`)) return;
+        records.splice(recordIndex, 1);
+        recordIndex = Math.max(0, Math.min(recordIndex, records.length - 1));
+        saveRecords();
+        refreshDateOptions();
+        renderOverview();
+        renderHistory(recordIndex);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+      }
+
+      function parseCsv(text) {
+        const rows = [];
+        let row = [];
+        let cell = '';
+        let quoted = false;
+        for (let index = 0; index < text.length; index += 1) {
+          const character = text[index];
+          if (character === '"' && quoted && text[index + 1] === '"') { cell += '"'; index += 1; continue; }
+          if (character === '"') { quoted = !quoted; continue; }
+          if (character === ',' && !quoted) { row.push(cell); cell = ''; continue; }
+          if ((character === '\n' || character === '\r') && !quoted) {
+            if (character === '\r' && text[index + 1] === '\n') index += 1;
+            row.push(cell); cell = '';
+            if (row.some(value => value.trim() !== '')) rows.push(row);
+            row = [];
+            continue;
+          }
+          cell += character;
+        }
+        row.push(cell);
+        if (row.some(value => value.trim() !== '')) rows.push(row);
+        if (rows.length < 2) return [];
+        const headers = rows[0].map(value => value.replace(/^\uFEFF/, '').trim());
+        return rows.slice(1).map(values => Object.fromEntries(headers.map((header, index) => [header, (values[index] || '').trim()])));
+      }
+
+      function parseImportText(text, filename) {
+        if (filename.toLowerCase().endsWith('.json') || text.trim().startsWith('{') || text.trim().startsWith('[')) {
+          const parsed = JSON.parse(text);
+          const rows = Array.isArray(parsed) ? parsed : parsed?.measurements;
+          if (!Array.isArray(rows)) throw new Error('JSON 需要是记录数组，或包含 measurements 数组。');
+          return rows;
+        }
+        const rows = parseCsv(text);
+        if (!rows.length) throw new Error('CSV 没有可识别的数据行，至少需要一行表头和一行记录。');
+        return rows;
+      }
+
+      function importValue(raw, aliases) {
+        const source = aliases.map(alias => raw?.[alias]).find(value => value != null && String(value).trim() !== '');
+        if (source == null || String(source).trim() === '') return null;
+        const value = Number(source);
+        return Number.isFinite(value) ? value : NaN;
+      }
+
+      function normalizeImportRecord(raw) {
+        const nested = raw?.circumferencesCm || raw?.measurements || {};
+        const value = (key, aliases) => importValue(raw, aliases.concat(key));
+        const record = {
+          date: raw?.date || raw?.measuredAt || raw?.measurementDate || raw?.['测量日期'] || '',
+          weight: value('weight', ['weightKg', '体重']),
+          fat: value('fat', ['bodyFatPct', 'fatPct', '体脂率']),
+          fatMass: value('fatMass', ['fatMassKg', '体脂肪']),
+          muscle: value('muscle', ['skeletalMuscleKg', '骨骼肌']),
+          water: value('water', ['bodyWaterKg', '身体水分']),
+          metabolism: value('metabolism', ['basalMetabolismKcal', '基础代谢']),
+          bodyAge: value('bodyAge', ['bodyAgeYears', '身体年龄']),
+          ratio: value('ratio', ['waistHipRatio', '腰臀比']),
+          bodyType: raw?.bodyType || raw?.['体型'] || null,
+        };
+        const waist = importValue(nested, ['waist', 'waistCm', '腰围']);
+        if (waist != null && Number.isFinite(waist)) record.measurements = { waist };
+        return record;
+      }
+
+      function validateImportRecord(record, batchDates) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(record.date) || Number.isNaN(new Date(`${record.date}T12:00:00`).getTime())) return { status: 'error', message: '日期格式无效' };
+        if (record.date > todayKey) return { status: 'error', message: '日期晚于今天' };
+        const rules = {
+          weight: [0,  '体重'], fat: [100, '体脂率'], fatMass: [0, '体脂肪'], muscle: [0, '骨骼肌'],
+          water: [0, '身体水分'], metabolism: [0, '基础代谢'], bodyAge: [150, '身体年龄'], ratio: [0, '腰臀比'],
+        };
+        for (const [key, [upper, label]] of Object.entries(rules)) {
+          const value = record[key];
+          if (value == null) continue;
+          if (!Number.isFinite(value) || value < 0 || (upper === 100 && value > upper) || (upper === 150 && value > upper) || (key === 'ratio' && value === 0)) return { status: 'error', message: `${label}数值无效` };
+        }
+        if (!numericEditorFields.some(key => record[key] != null) && !record.bodyType) return { status: 'error', message: '没有可导入的测量值' };
+        if (records.some(existing => existing.date === record.date)) return { status: 'warning', message: '同日已有记录，将跳过' };
+        if (batchDates.has(record.date)) return { status: 'warning', message: '文件内日期重复，将跳过' };
+        return { status: 'ready', message: '可导入' };
+      }
+
+      function renderImportPreview() {
+        const counts = pendingImport.reduce((result, item) => { result[item.status] += 1; return result; }, { ready: 0, warning: 0, error: 0 });
+        importSummary.innerHTML = `<span>共 ${pendingImport.length} 行</span><span class="ready">可导入 ${counts.ready} 行</span><span class="warning">跳过 ${counts.warning} 行</span><span class="error">错误 ${counts.error} 行</span>`;
+        importRows.innerHTML = pendingImport.length ? pendingImport.map(item => `<tr><td>${item.line}</td><td>${escapeHtml(item.record.date || '—')}</td><td>${escapeHtml(item.record.weight == null ? '—' : `${item.record.weight}kg`)}</td><td>${escapeHtml(item.record.fat == null ? '—' : `${item.record.fat}%`)}</td><td>${escapeHtml(item.record.muscle == null ? '—' : `${item.record.muscle}kg`)}</td><td class="${item.status}">${item.status === 'ready' ? '可导入' : item.status === 'warning' ? '跳过' : '错误'}</td><td>${escapeHtml(item.message)}</td></tr>`).join('') : '<tr><td colspan="7">尚未选择文件</td></tr>';
+        importApply.disabled = counts.ready === 0;
+      }
+
+      async function previewImportFile() {
+        const file = importFile.files?.[0];
+        if (!file) return;
+        importDialog.hidden = false;
+        importFileName.textContent = `${file.name} · 尚未写入本地记录`;
+        importError.hidden = true;
+        try {
+          const rawRows = parseImportText(await file.text(), file.name);
+          const batchDates = new Set();
+          pendingImport = rawRows.map((raw, index) => {
+            const record = normalizeImportRecord(raw);
+            const result = validateImportRecord(record, batchDates);
+            if (result.status === 'ready') batchDates.add(record.date);
+            return { line: index + 2, record, ...result };
+          });
+          renderImportPreview();
+        } catch (error) {
+          pendingImport = [];
+          importSummary.innerHTML = '<span class="error">解析失败</span>';
+          importRows.innerHTML = '<tr><td colspan="7">无法生成预览</td></tr>';
+          importError.textContent = error.message || '文件解析失败。';
+          importError.hidden = false;
+          importApply.disabled = true;
+        }
+      }
+
+      function closeImport() {
+        importDialog.hidden = true;
+        pendingImport = [];
+        importFile.value = '';
+        importButton.focus();
+      }
+
+      function applyImport() {
+        const accepted = pendingImport.filter(item => item.status === 'ready').map(item => item.record);
+        if (!accepted.length) return;
+        records.push(...accepted);
+        records.sort((a, b) => a.date.localeCompare(b.date));
+        recordIndex = records.length - 1;
+        saveRecords();
+        refreshDateOptions();
+        renderOverview();
+        renderHistory(recordIndex);
+        closeImport();
+      }
+
+      function recordCard(section, title, rows) {
+        if (!rows.length) return '';
+        return `<section class="record-card ${section}"><h2>${title}</h2><ul>${rows.map(({ content, side, row }) =>
+          side ? `<li data-side="${side}" style="grid-row:${row}">${content}</li>` : `<li>${content}</li>`).join('')}</ul></section>`;
+      }
+
+      function historyRows(fields, getValue, statuses = {}) {
+        return fields.flatMap(([key, name, unit, digits]) => {
+          const value = getValue(key);
+          const status = statuses[key];
+          const label = statusText[status] ? ` <span class="status ${status}">${statusText[status]}</span>` : '';
+          return value == null ? [] : [{
+            content: `<span class="history-label">${name}</span><span class="history-reading">${numberWithUnit(value, unit, digits)}</span>${label}`,
+          }];
+        });
+      }
+
+      function renderHistory(index) {
+        const selected = Math.max(0, Math.min(records.length - 1, index));
+        if (selected !== recordIndex) window.scrollTo(0, 0);
+        recordIndex = selected;
+        const record = records[recordIndex];
+        const date = new Date(`${record.date}T12:00:00`);
+        dateHeading.dateTime = record.date;
+        dateHeading.textContent = friendlyDate.format(date);
+        weekdayHeading.textContent = weekday.format(date);
+        const composition = historyRows(metrics, key => getMetric(record, key), record.statuses);
+        const segmentFields = [
+          ['leftArm', '左上肢', 'left', 1], ['rightArm', '右上肢', 'right', 1],
+          ['torso', '躯干', 'center', 2],
+          ['leftLeg', '左下肢', 'left', 3], ['rightLeg', '右下肢', 'right', 3],
+        ];
+        const segmentRows = segmentFields.flatMap(([key, label, side, row]) => {
+          const segment = record.segments?.[key];
+          if (!segment) return [];
+          const values = [['muscle', '肌肉'], ['fat', '脂肪']].flatMap(([kind, name]) =>
+            segment[kind] == null ? [] : [`<span class="history-reading">${name} ${numberWithUnit(segment[kind], 'kg', 2)}</span>`]);
+          return values.length ? [{ side, row, content: `<span class="history-label">${label}</span>${values.join(' ')}` }] : [];
+        });
+        const circumferenceFields = bodyViews.circumferences.fields.map(([key, name]) => [key, name, 'cm']);
+        const cards = [
+          recordCard('body-composition', '基本身体成分', composition),
+          recordCard('segments', '节段分析', segmentRows),
+          recordCard('circumferences', '身体围度', historyRows(circumferenceFields, key => record.measurements?.[key])),
+          recordCard('posture', '体态问题', historyRows(postureFields, key => record.posture?.[key])),
+        ];
+        dateCards.innerHTML = cards.join('');
+
+        track.innerHTML = [-2, -1, 0, 1, 2].map(offset => {
+          const position = recordIndex + offset;
+          const entry = records[position];
+          if (!entry) return '';
+          const angle = offset * 11 * Math.PI / 180;
+          const radius = 320;
+          const dialStyle = `--dial-x:${radius * Math.sin(angle)}px;--dial-y:${radius * (1 - Math.cos(angle))}px;--dial-turn:${offset * 4}deg;--dial-scale:${1 - Math.abs(offset) * .09}`;
+          const day = Number(entry.date.slice(-2));
+          const month = shortMonth.format(new Date(`${entry.date}T12:00:00`)).toUpperCase();
+          return `<button class="date-pill" style="${dialStyle}" type="button" data-index="${position}" aria-current="${offset === 0 ? 'date' : 'false'}" aria-label="${entry.date}">
+            <strong>${day}</strong><span>${month}</span>
+          </button>`;
+        }).join('');
+        previous.disabled = recordIndex === 0;
+        next.disabled = recordIndex === records.length - 1;
+      }
+
+      const historyOpen = document.querySelector('#history-open');
+      function openHistory() {
+        home.hidden = true;
+        history.hidden = false;
+        renderHistory(records.length - 1);
+        window.scrollTo(0, 0);
+        document.querySelector('#history-title').focus();
+      }
+      function closeHistory() {
+        history.hidden = true;
+        home.hidden = false;
+        historyOpen.focus();
+      }
+      historyOpen.addEventListener('click', openHistory);
+      document.querySelector('#history-close').addEventListener('click', closeHistory);
+      newRecord.addEventListener('click', () => openEditor());
+      recordEdit.addEventListener('click', () => openEditor(recordIndex));
+      recordDelete.addEventListener('click', deleteCurrentRecord);
+      recordForm.addEventListener('submit', saveEditorRecord);
+      editorCancel.addEventListener('click', closeEditor);
+      editor.querySelector('[data-editor-close]').addEventListener('click', closeEditor);
+      editor.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeEditor();
+      });
+      importButton.addEventListener('click', () => importFile.click());
+      importFile.addEventListener('change', previewImportFile);
+      importCancel.addEventListener('click', closeImport);
+      importDialog.querySelector('[data-import-close]').addEventListener('click', closeImport);
+      importApply.addEventListener('click', applyImport);
+      importDialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeImport();
+      });
+      previous.addEventListener('click', () => renderHistory(recordIndex - 1));
+      next.addEventListener('click', () => renderHistory(recordIndex + 1));
+      track.addEventListener('click', event => {
+        if (skipClick) return;
+        const button = event.target.closest('[data-index]');
+        if (!button) return;
+        renderHistory(Number(button.dataset.index));
+        track.querySelector('[aria-current="date"]')?.focus();
+      });
+      history.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeHistory();
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        renderHistory(recordIndex + (event.key === 'ArrowLeft' ? -1 : 1));
+        track.querySelector('[aria-current="date"]')?.focus();
+      });
+      track.addEventListener('pointerdown', event => { dragStart = event.clientX; });
+      track.addEventListener('pointercancel', () => { dragStart = undefined; });
+      window.addEventListener('pointerup', event => {
+        if (dragStart == null) return;
+        const distance = event.clientX - dragStart;
+        dragStart = undefined;
+        if (Math.abs(distance) < 25) return;
+        skipClick = true;
+        renderHistory(recordIndex + (distance > 0 ? -1 : 1));
+        setTimeout(() => { skipClick = false; }, 0);
+      });
+    </script>
+  </template>
+
+  <script>
+    const area = document.querySelector('#preview-area');
+    const shell = document.querySelector('#preview-shell');
+    const frame = document.querySelector('#preview-frame');
+    const mode = document.querySelector('#preview-mode');
+    const device = document.querySelector('#preview-device');
+    const bar = document.querySelector('.preview-bar');
+    const sizes = { ipad: [1180, 820], iphone: [393, 852] };
+    frame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stella health · 身体数据</title></head><body>'
+      + document.querySelector('#ipad-page').innerHTML + '</body></html>';
+
+    function fitPreview() {
+      const [width, height] = sizes[device.value];
+      const names = { ipad: 'iPad Air 横屏', iphone: 'iPhone 16 竖屏' };
+      document.querySelector('#preview-size').textContent = `${width} × ${height}`;
+      area.style.height = `calc(100dvh - ${bar.offsetHeight}px)`;
+      frame.style.width = `${width}px`;
+      frame.style.height = `${height}px`;
+      frame.title = `Stella health 身体数据 · ${names[device.value]}`;
+      const scale = mode.value === 'actual' ? 1
+        : Math.max(0.05, Math.min(1, (area.clientWidth - 24) / width, (area.clientHeight - 24) / height));
+      shell.style.width = `${width * scale}px`;
+      shell.style.height = `${height * scale}px`;
+      frame.style.transform = `scale(${scale})`;
+    }
+    new ResizeObserver(fitPreview).observe(area);
+    new ResizeObserver(fitPreview).observe(bar);
+    mode.addEventListener('change', fitPreview);
+    device.addEventListener('change', fitPreview);
+    fitPreview();
+  </script>
+</body>
+</html>
+
